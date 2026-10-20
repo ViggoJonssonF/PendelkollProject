@@ -1,8 +1,15 @@
 # Data (stora filer, laddas ner med ingest/)
 data/
 
-# Hemligheter
+# Hemligheter (nycklar, AWS-uppgifter, SSH-nycklar)
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.ppk
+.aws/
+credentials
 
 # Python
 __pycache__/
