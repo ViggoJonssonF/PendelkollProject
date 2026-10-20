@@ -44,3 +44,7 @@ pip install -r requirements.txt
 - [GTFS Regional](https://www.trafiklab.se/api/gtfs-datasets/gtfs-regional) static timetables, CC0
 
 Data from Trafiklab.se.
+
+## Ownership
+
+Pendelkoll is owned by Viggo ([@ViggoJonssonF](https://github.com/ViggoJonssonF)). All rights reserved. Contributors to the course project are credited in the report.
