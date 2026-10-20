@@ -1,0 +1,22 @@
+# Data (stora filer, laddas ner med ingest/)
+data/
+
+# Hemligheter
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

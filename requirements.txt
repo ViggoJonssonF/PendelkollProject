@@ -1,0 +1,9 @@
+requests
+python-dotenv
+py7zr
+gtfs-realtime-bindings
+pyspark
+pyarrow
+pandas
+psycopg[binary]
+streamlit
