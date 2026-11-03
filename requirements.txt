@@ -7,3 +7,4 @@ pyarrow
 pandas
 psycopg[binary]
 streamlit
+tzdata
