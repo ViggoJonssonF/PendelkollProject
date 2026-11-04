@@ -1,13 +1,15 @@
-r"""Download matching historical GTFS and TripUpdates archives from KoDa.
+r"""Download historical timetables and TripUpdates from KoDa, one folder per day.
 
-Usage (from the repository root):
-    .venv\Scripts\python.exe ingest/download_sample.py --date 2026-09-14 --hour 8
+Usage (from the repository root; dates default to START_DATE/END_DATE in .env):
+    python -m ingest.download --start 2026-09-14 --end 2026-10-09
 
+Writes data/raw/<operator>/<date>/static.zip and TripUpdates.7z.
+Files that already exist are reused, so an interrupted run can be restarted.
 API documentation: https://www.trafiklab.se/api/our-apis/koda/
 """
 
 import argparse
-from datetime import date
+from datetime import date, timedelta
 import os
 from pathlib import Path
 import re
@@ -121,43 +123,45 @@ def download(session, endpoint, params, destination, kind, max_wait=3900, max_by
             partial.unlink()
 
 
+def dates_between(start, end):
+    day = date.fromisoformat(start)
+    while day <= date.fromisoformat(end):
+        yield day.isoformat()
+        day += timedelta(days=1)
+
+
 def main():
     load_dotenv(ROOT / ".env")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--date", default=os.getenv("START_DATE"), help="YYYY-MM-DD; defaults to START_DATE in .env")
+    parser.add_argument("--start", default=os.getenv("START_DATE"), help="YYYY-MM-DD; defaults to START_DATE in .env")
+    parser.add_argument("--end", default=os.getenv("END_DATE"), help="YYYY-MM-DD; defaults to END_DATE in .env (or --start)")
     parser.add_argument("--operator", default=os.getenv("OPERATOR", "sl"))
-    parser.add_argument("--hour", type=int, choices=range(24), metavar="0-23",
-                        help="Request one archive hour; omit for the full day")
     parser.add_argument("--max-wait", type=int, default=3900, help="Maximum polling wait in seconds (default: 3900)")
     parser.add_argument("--max-mb", type=int, default=1024, help="Maximum size of each download in MiB (default: 1024)")
     args = parser.parse_args()
     try:
-        date.fromisoformat(args.date or "")
+        days = list(dates_between(args.start or "", args.end or args.start or ""))
     except ValueError:
-        parser.error("Provide --date YYYY-MM-DD or set START_DATE in .env.")
+        parser.error("Provide --start/--end as YYYY-MM-DD or set START_DATE/END_DATE in .env.")
+    if not days:
+        parser.error("--end is before --start.")
     if not re.fullmatch(r"[a-z0-9-]+", args.operator):
         parser.error("Operator must contain only lowercase letters, digits or hyphens.")
-    if args.max_wait < 0 or args.max_mb <= 0:
-        parser.error("--max-wait must be nonnegative and --max-mb must be positive.")
     key = os.getenv("TRAFIKLAB_KODA_KEY", "").strip()
     if not key:
         parser.error("Add TRAFIKLAB_KODA_KEY to the repository's .env file first.")
 
-    output = ROOT / "data" / "raw" / args.operator / args.date
-    params = {"date": args.date, "key": key}
-    rt_params = dict(params)
-    suffix = ""
-    if args.hour is not None:
-        rt_params["hour"] = args.hour
-        suffix = f"_{args.hour:02d}"
-    print(f"Downloading {args.operator}, {args.date}, "
-          f"{'full day' if args.hour is None else 'archive hour ' + str(args.hour)}", flush=True)
+    max_bytes = args.max_mb * 1024**2
     try:
         with requests.Session() as session:
-            download(session, f"gtfs-static/{args.operator}", params,
-                     output / "static.zip", "static", args.max_wait, args.max_mb * 1024**2)
-            download(session, f"gtfs-rt/{args.operator}/TripUpdates", rt_params,
-                     output / f"TripUpdates{suffix}.7z", "realtime", args.max_wait, args.max_mb * 1024**2)
+            for day in days:
+                print(f"Downloading {args.operator} {day}", flush=True)
+                output = ROOT / "data" / "raw" / args.operator / day
+                params = {"date": day, "key": key}
+                download(session, f"gtfs-static/{args.operator}", params,
+                         output / "static.zip", "static", args.max_wait, max_bytes)
+                download(session, f"gtfs-rt/{args.operator}/TripUpdates", params,
+                         output / "TripUpdates.7z", "realtime", args.max_wait, max_bytes)
     except DownloadError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
@@ -167,7 +171,7 @@ def main():
     except KeyboardInterrupt:
         print("Download cancelled. Completed archives are kept; rerun to continue.", file=sys.stderr)
         return 130
-    print(f"Sample ready in {output}", flush=True)
+    print(f"Done: {len(days)} day(s) in data/raw/{args.operator}/", flush=True)
     return 0
 
 

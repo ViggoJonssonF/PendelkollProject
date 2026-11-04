@@ -9,7 +9,7 @@ import zipfile
 
 import requests
 
-from ingest.download_sample import DownloadError, download
+from ingest.download import DownloadError, download
 
 
 def timetable():
@@ -39,7 +39,7 @@ class DownloadTests(unittest.TestCase):
         return download(self.session, "gtfs-static/sl", {"key": "secret"},
                         self.path, "static", **kwargs)
 
-    @patch("ingest.download_sample.time.sleep")
+    @patch("ingest.download.time.sleep")
     def test_pending_archive_is_polled_then_downloaded_and_reused(self, sleep):
         self.session.get.side_effect = [response(202), response(200, timetable())]
         self.fetch()
@@ -79,7 +79,7 @@ class DownloadTests(unittest.TestCase):
             self.fetch()
         self.assertEqual(list(self.path.parent.iterdir()), [])
 
-    @patch("ingest.download_sample.time.sleep")
+    @patch("ingest.download.time.sleep")
     def test_wait_limit_stops_pending_archive(self, sleep):
         self.session.get.return_value = response(202)
         with self.assertRaises(DownloadError):
