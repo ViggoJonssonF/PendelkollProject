@@ -19,7 +19,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gtfs  # noqa: E402
-from common import log_result, parse_args, spark_session  # noqa: E402
+from common import available_days, log_result, parse_args, spark_session  # noqa: E402
 from pyspark.sql import types as T  # noqa: E402
 
 BRONZE = T.StructType([
@@ -39,13 +39,7 @@ def snapshots(archive_path):
             import boto3
             bucket, key = archive_path[5:].split("/", 1)
             local = os.path.join(tmp, "archive.7z")
-            try:
-                boto3.client("s3").download_file(bucket, key, local)
-            except Exception:
-                local = None
-        if not local or not os.path.exists(local):
-            print(f"No archive {archive_path}: skipping that day")  # e.g. 2026-09-27
-            return
+            boto3.client("s3").download_file(bucket, key, local)
         with py7zr.SevenZipFile(local, mode="r") as archive:
             archive.extractall(path=os.path.join(tmp, "x"))
         for path in sorted(Path(tmp, "x").rglob("*.pb")):
@@ -74,7 +68,9 @@ def run(spark, data, operator, days, partitions=0):
     per day). partitions=N: first spread the snapshots over N partitions, so even one
     day can use every core, at the cost of shuffling the raw bytes (experiment E4)."""
     sc = spark.sparkContext
-    wanted = set(days)  # an archive also holds the previous night's trips; skip other dates
+    # An archive also holds the previous night's trips. Keep only service dates whose
+    # own archive we read, so no day is stored half-complete.
+    wanted = set(days)
     archives = [f"{data}/raw/{operator}/{day}/TripUpdates.7z" for day in days]
     snapshot_bytes = sc.parallelize(archives, len(archives)).flatMap(snapshots)  # ~6,000 per day
     if partitions:
@@ -93,7 +89,7 @@ def run(spark, data, operator, days, partitions=0):
 
 def main():
     args = parse_args(__doc__)
-    days = gtfs.dates_between(args.start, args.end)
+    days = available_days(args.data, args.operator, gtfs.dates_between(args.start, args.end))
     spark = spark_session("pendelkoll-01-parse", args.master)
     started = time.perf_counter()
     rows = run(spark, args.data, args.operator, days, args.partitions)

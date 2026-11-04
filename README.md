@@ -64,14 +64,22 @@ docker compose run --rm spark python spark_jobs/03_aggregate.py --master "local[
 
 Each job takes `--start/--end` (defaults from `.env`) and appends its runtime to `experiments/results.csv`.
 
+Then load the gold table into PostgreSQL and open the app:
+
+```bash
+docker compose up -d db
+docker compose run --rm app python db/load.py
+docker compose up -d app          # http://localhost:8501
+```
+
 ## Status
 
 - [x] Download KoDa data for a date range
 - [x] Shared GTFS rules + single-machine baseline (1 day: ~1.2M stop events in ~500 s)
-- [x] Spark jobs 01-03 (local, in Docker)
+- [x] Spark jobs 01-03 (local, in Docker): 24 days -> 27.7M observations -> 26.6M stop events -> 3.0M departures
 - [ ] Spark on AWS (EMR + S3)
-- [ ] PostgreSQL schema + load
-- [ ] Streamlit app
+- [x] PostgreSQL schema + load
+- [x] Streamlit app
 - [ ] Experiments
 
 ## Data

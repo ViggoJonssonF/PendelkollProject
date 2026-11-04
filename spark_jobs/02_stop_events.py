@@ -16,7 +16,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gtfs  # noqa: E402
-from common import log_result, parse_args, spark_session  # noqa: E402
+from common import available_days, log_result, parse_args, spark_session  # noqa: E402
 from pyspark.sql import Window, functions as F  # noqa: E402
 
 
@@ -43,7 +43,7 @@ def run(spark, data, operator, days):
     days = sorted(r["service_date"] for r in observations.select("service_date").distinct().collect())
     stop_times = read_timetable(spark, data, operator, days, "stop_times.txt",
                                 ["trip_id", "stop_sequence", "stop_id", "arrival_time",
-                                 "departure_time", "pickup_type", "drop_off_type"])
+                                 "departure_time", "pickup_type", "drop_off_type", "stop_headsign"])
     trips = read_timetable(spark, data, operator, days, "trips.txt", ["trip_id", "route_id", "direction_id"])
     # Route and stop names barely change: one copy of each is small enough to broadcast.
     routes = (read_timetable(spark, data, operator, days, "routes.txt",
@@ -58,6 +58,7 @@ def run(spark, data, operator, days):
               .where((F.col("o.stop_id") == "") | (F.col("o.stop_id") == F.col("p.stop_id")))
               .select("service_date", "trip_id", "stop_sequence", "event_type", "observed_unix",
                       F.col("p.stop_id").alias("stop_id"), "pickup_type", "drop_off_type",
+                      F.col("stop_headsign").alias("headsign"),  # "towards ..." shown to passengers
                       F.when(F.col("event_type") == "arrival", F.col("arrival_time"))
                        .otherwise(F.col("departure_time")).alias("scheduled_time"))
               .where(F.col("scheduled_time").isNotNull())
@@ -89,7 +90,7 @@ def run(spark, data, operator, days):
                           .otherwise("weekday"))
               .select("service_date", "day_type", "trip_id", "route_id",
                       F.col("route_short_name").alias("route_name"), "route_type", "direction_id",
-                      "stop_sequence", "stop_id", "stop_name", "event_type", "scheduled_time",
+                      "stop_sequence", "stop_id", "stop_name", "headsign", "event_type", "scheduled_time",
                       "scheduled_unix", "observed_unix", "delay_seconds"))
 
     output = f"{data}/silver/{operator}/stop_events"
@@ -99,7 +100,7 @@ def run(spark, data, operator, days):
 
 def main():
     args = parse_args(__doc__)
-    days = gtfs.dates_between(args.start, args.end)
+    days = available_days(args.data, args.operator, gtfs.dates_between(args.start, args.end))
     spark = spark_session("pendelkoll-02-stop-events", args.master)
     started = time.perf_counter()
     rows = run(spark, args.data, args.operator, days)

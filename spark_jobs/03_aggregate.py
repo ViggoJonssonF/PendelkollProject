@@ -17,15 +17,15 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gtfs  # noqa: E402
-from common import log_result, parse_args, spark_session  # noqa: E402
+from common import available_days, log_result, parse_args, spark_session  # noqa: E402
 from pyspark.sql import types as T  # noqa: E402
 
 ON_TIME_EARLY_S = -60   # leaving more than 1 minute early is not "on time"
 ON_TIME_LATE_S = 180    # up to 3 minutes late counts as on time
 LATE_S = 300            # "more than 5 minutes late"
 
-KEY = ["route_id", "route_name", "direction_id", "stop_id", "stop_name", "event_type",
-       "scheduled_time", "day_type"]
+KEY = ["route_id", "route_name", "route_type", "direction_id", "headsign", "stop_id", "stop_name",
+       "event_type", "scheduled_time", "day_type"]
 GOLD = T.StructType([T.StructField(name, T.StringType()) for name in KEY] + [
     T.StructField("observations", T.LongType()), T.StructField("on_time_pct", T.DoubleType()),
     T.StructField("late_5min_pct", T.DoubleType()), T.StructField("mean_delay_s", T.DoubleType()),
@@ -60,7 +60,7 @@ def run(spark, data, operator, days):
 
 def main():
     args = parse_args(__doc__)
-    days = gtfs.dates_between(args.start, args.end)
+    days = available_days(args.data, args.operator, gtfs.dates_between(args.start, args.end))
     spark = spark_session("pendelkoll-03-aggregate", args.master)
     started = time.perf_counter()
     rows = run(spark, args.data, args.operator, days)

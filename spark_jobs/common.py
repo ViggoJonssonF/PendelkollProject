@@ -24,6 +24,19 @@ def parse_args(description):
     return parser.parse_args()
 
 
+def _exists(path):
+    if path.startswith("s3://"):
+        import boto3
+        bucket, key = path[5:].split("/", 1)
+        return boto3.client("s3").list_objects_v2(Bucket=bucket, Prefix=key).get("KeyCount", 0) > 0
+    return os.path.exists(path)
+
+
+def available_days(data, operator, days):
+    """Days whose realtime archive exists (KoDa's archives for 2026-09-27/28 are corrupt)."""
+    return [day for day in days if _exists(f"{data}/raw/{operator}/{day}/TripUpdates.7z")]
+
+
 def spark_session(app, master=None):
     builder = (SparkSession.builder.appName(app)
                # GTFS times are Stockholm local time.

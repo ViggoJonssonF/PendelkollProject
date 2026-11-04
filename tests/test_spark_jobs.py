@@ -44,9 +44,9 @@ def write_day(raw):
     (static / "trips.txt").write_text("route_id,service_id,trip_id,direction_id\nr1,x,t1,0\nr1,x,t2,0\n")
     (static / "stops.txt").write_text("stop_id,stop_name\ns1,Central\ns2,Odenplan\n")
     (static / "stop_times.txt").write_text(
-        "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type\n"
-        "t1,08:00:00,08:00:00,s1,1,0,1\nt1,08:05:00,08:05:00,s2,2,1,0\n"
-        "t2,08:00:00,08:00:00,s1,1,0,1\nt2,08:05:00,08:05:00,s2,2,1,0\n")
+        "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type,stop_headsign\n"
+        "t1,08:00:00,08:00:00,s1,1,0,1,Odenplan\nt1,08:05:00,08:05:00,s2,2,1,0,Odenplan\n"
+        "t2,08:00:00,08:00:00,s1,1,0,1,Odenplan\nt2,08:05:00,08:05:00,s2,2,1,0,Odenplan\n")
     snapshots = [
         # t1 left s1 at 08:01:00 according to an early snapshot ...
         snapshot(EIGHT + 120, [("t1", "20260914", 1, "s1", "departure", EIGHT + 60)]),
