@@ -3,13 +3,13 @@ r"""Download historical timetables and TripUpdates from KoDa, one folder per day
 Usage (from the repository root; dates default to START_DATE/END_DATE in .env):
     python -m ingest.download --start 2026-09-14 --end 2026-10-09
 
-Writes data/raw/<operator>/<date>/static.zip and TripUpdates.7z.
+Writes data/raw/<operator>/<date>/static.zip and TripUpdates.7z, and unpacks the
+timetable files Spark needs into data/raw/<operator>/<date>/static/.
 Files that already exist are reused, so an interrupted run can be restarted.
 API documentation: https://www.trafiklab.se/api/our-apis/koda/
 """
 
 import argparse
-from datetime import date, timedelta
 import os
 from pathlib import Path
 import re
@@ -21,9 +21,11 @@ from dotenv import load_dotenv
 import py7zr
 import requests
 
+from spark_jobs.gtfs import dates_between
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE_URL = "https://api.koda.trafiklab.se/KoDa/api/v2"
+STATIC_FILES = ("stop_times.txt", "trips.txt", "routes.txt", "stops.txt")  # what Spark reads
 
 
 class DownloadError(Exception):
@@ -123,11 +125,15 @@ def download(session, endpoint, params, destination, kind, max_wait=3900, max_by
             partial.unlink()
 
 
-def dates_between(start, end):
-    day = date.fromisoformat(start)
-    while day <= date.fromisoformat(end):
-        yield day.isoformat()
-        day += timedelta(days=1)
+def unpack_static(day_folder):
+    """Spark cannot read CSV inside a ZIP, so extract the timetable files it needs."""
+    target = day_folder / "static"
+    if all((target / name).is_file() for name in STATIC_FILES):
+        return
+    target.mkdir(exist_ok=True)
+    with zipfile.ZipFile(day_folder / "static.zip") as archive:
+        for name in STATIC_FILES:
+            (target / name).write_bytes(archive.read(name))
 
 
 def main():
@@ -152,26 +158,32 @@ def main():
         parser.error("Add TRAFIKLAB_KODA_KEY to the repository's .env file first.")
 
     max_bytes = args.max_mb * 1024**2
+    failed = []
     try:
         with requests.Session() as session:
             for day in days:
                 print(f"Downloading {args.operator} {day}", flush=True)
                 output = ROOT / "data" / "raw" / args.operator / day
                 params = {"date": day, "key": key}
-                download(session, f"gtfs-static/{args.operator}", params,
-                         output / "static.zip", "static", args.max_wait, max_bytes)
-                download(session, f"gtfs-rt/{args.operator}/TripUpdates", params,
-                         output / "TripUpdates.7z", "realtime", args.max_wait, max_bytes)
-    except DownloadError as error:
-        print(f"Error: {error}", file=sys.stderr)
-        return 1
+                try:
+                    download(session, f"gtfs-static/{args.operator}", params,
+                             output / "static.zip", "static", args.max_wait, max_bytes)
+                    download(session, f"gtfs-rt/{args.operator}/TripUpdates", params,
+                             output / "TripUpdates.7z", "realtime", args.max_wait, max_bytes)
+                    unpack_static(output)
+                except DownloadError as error:  # e.g. KoDa's archive for 2026-09-27 is corrupt
+                    print(f"Skipping {day}: {error}", file=sys.stderr, flush=True)
+                    failed.append(day)
     except OSError:
         print("Error: could not write local files. Check disk space and folder permissions.", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("Download cancelled. Completed archives are kept; rerun to continue.", file=sys.stderr)
         return 130
-    print(f"Done: {len(days)} day(s) in data/raw/{args.operator}/", flush=True)
+    print(f"Done: {len(days) - len(failed)} of {len(days)} day(s) in data/raw/{args.operator}/", flush=True)
+    if failed:
+        print(f"Failed: {', '.join(failed)}", file=sys.stderr)
+        return 1
     return 0
 
 

@@ -1,0 +1,13 @@
+# docker compose run --rm spark python spark_jobs/01_parse.py --master "local[*]"
+services:
+  spark:
+    build: .
+    image: pendelkoll-spark
+    working_dir: /app
+    volumes:
+      - .:/app            # code and data/ come from this folder
+    environment:
+      START_DATE: ${START_DATE:-2026-09-14}
+      END_DATE: ${END_DATE:-2026-10-09}
+    ports:
+      - "4040:4040"       # Spark web UI while a job runs: http://localhost:4040

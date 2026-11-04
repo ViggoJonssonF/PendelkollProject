@@ -1,0 +1,7 @@
+pyspark==3.5.3
+py7zr
+gtfs-realtime-bindings
+pyarrow
+pandas
+requests
+python-dotenv

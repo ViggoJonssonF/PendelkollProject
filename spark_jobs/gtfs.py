@@ -8,7 +8,7 @@ Pipeline vocabulary (see README):
   silver = observed events only, matched to the timetable        -> is_observation()
 """
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
@@ -17,6 +17,16 @@ from google.transit import gtfs_realtime_pb2 as gtfs
 TIMEZONE = "Europe/Stockholm"  # SL only in V1
 SCHEDULED_TRIP = gtfs.TripDescriptor.SCHEDULED
 SCHEDULED_STOP = gtfs.TripUpdate.StopTimeUpdate.SCHEDULED
+
+
+def dates_between(start, end):
+    """All dates from start to end inclusive, as 'YYYY-MM-DD' strings."""
+    day, last = date.fromisoformat(start), date.fromisoformat(end)
+    days = []
+    while day <= last:
+        days.append(day.isoformat())
+        day += timedelta(days=1)
+    return days
 
 
 def gtfs_seconds(value):

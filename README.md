@@ -14,9 +14,9 @@ KoDa (historical GTFS-RT, CC0)  ->  Spark  ->  PostgreSQL  ->  Streamlit
 | Layer | Content | Built by | Course concept |
 | --- | --- | --- | --- |
 | raw | KoDa archives + static timetable, one folder per day | `ingest/download.py` | cloud storage |
-| bronze | One row per stop event per realtime snapshot | `spark_jobs/01_parse` | `binaryFiles` + `flatMap` |
-| silver | One row per trip and stop: planned vs observed time | `spark_jobs/02_stop_events` | `filter`, dedup by key, join (broadcast) |
-| gold | Reliability per departure and day type | `spark_jobs/03_aggregate` | `groupBy`/`reduceByKey` aggregation |
+| bronze | One row per observed stop event (newest snapshot wins) | `spark_jobs/01_parse.py` | `parallelize`, `flatMap`, `filter`, `reduceByKey` |
+| silver | Observed vs timetable time = delay, per trip and stop | `spark_jobs/02_stop_events.py` | join, broadcast join, `cache`, window |
+| gold | On-time %, % >5 min late, mean delay per departure and day type | `spark_jobs/03_aggregate.py` | `reduceByKey` on (count, sums), lab 5 |
 | app | Pick line, stop and time; see on-time % and typical delay | `app/` | PostgreSQL + Streamlit |
 
 An event counts as **observed** when the realtime feed reports it with `uncertainty = 0` and a time that has already passed. Delay = observed time - timetable time. The rules live in [spark_jobs/gtfs.py](spark_jobs/gtfs.py) and are shared by Spark and the baseline.
@@ -52,11 +52,24 @@ python -m ingest.download         # downloads START_DATE..END_DATE from .env
 python -m experiments.baseline_python --date 2026-09-14   # single-machine baseline for one day
 ```
 
+Spark runs in Docker (no Java install needed). Start Docker Desktop, then:
+
+```bash
+docker compose build spark
+docker compose run --rm spark                                   # all tests, including Spark
+docker compose run --rm spark python spark_jobs/01_parse.py --master "local[*]"
+docker compose run --rm spark python spark_jobs/02_stop_events.py --master "local[*]"
+docker compose run --rm spark python spark_jobs/03_aggregate.py --master "local[*]"
+```
+
+Each job takes `--start/--end` (defaults from `.env`) and appends its runtime to `experiments/results.csv`.
+
 ## Status
 
 - [x] Download KoDa data for a date range
 - [x] Shared GTFS rules + single-machine baseline (1 day: ~1.2M stop events in ~500 s)
-- [ ] Spark jobs 01-03
+- [x] Spark jobs 01-03 (local, in Docker)
+- [ ] Spark on AWS (EMR + S3)
 - [ ] PostgreSQL schema + load
 - [ ] Streamlit app
 - [ ] Experiments
