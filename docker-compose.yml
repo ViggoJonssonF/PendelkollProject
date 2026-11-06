@@ -38,6 +38,7 @@ services:
     volumes:
       - ./app:/app/app      # edit the app without rebuilding
       - ./db:/app/db
+      - ./experiments:/app/experiments  # E5 latency experiment
       - ./data:/app/data:ro # gold Parquet for db/load.py
     ports:
       - "8501:8501"

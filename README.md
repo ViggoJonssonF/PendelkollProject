@@ -36,6 +36,7 @@ An event counts as **observed** when the realtime feed reports it with `uncertai
 | --- | --- |
 | `ingest/` | Download KoDa data into `data/raw/sl/<date>/` |
 | `spark_jobs/` | Spark pipeline + shared GTFS rules (`gtfs.py`) |
+| `cloud/` | Run the Spark jobs on AWS EMR + S3 (see [cloud/README.md](cloud/README.md)) |
 | `db/` | PostgreSQL schema |
 | `app/` | Streamlit app; all SQL lives in `queries.py` |
 | `experiments/` | Baseline, performance experiments and `results.csv` (see [experiments/README.md](experiments/README.md)) |
@@ -77,7 +78,7 @@ docker compose up -d app          # http://localhost:8501
 - [x] Download KoDa data for a date range
 - [x] Shared GTFS rules + single-machine baseline (1 day: ~1.2M stop events in ~500 s)
 - [x] Spark jobs 01-03 (local, in Docker): 24 days -> 27.7M observations -> 26.6M stop events -> 3.0M departures
-- [ ] Spark on AWS (EMR + S3)
+- [x] Spark on AWS (EMR + S3): same results as locally, see [cloud/README.md](cloud/README.md)
 - [x] PostgreSQL schema + load
 - [x] Streamlit app
 - [ ] Experiments
