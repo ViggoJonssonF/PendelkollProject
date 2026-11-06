@@ -48,6 +48,13 @@ Download the gold table and load it into the app's database:
 aws s3 sync s3://pendelkoll-<unique>/data/gold data/gold
 ```
 
+## Limits of AWS Academy Learner Lab
+
+The Learner Lab terminates any EMR cluster of 5 instances within about a minute. We tried
+5 × m5.xlarge and 5 × m4.large, and the lab's own system user terminated both. Clusters of
+3 instances (1 primary + 2 core nodes) run fine, so our cloud scaling experiment (E2) uses
+1 and 2 workers. m5.large is not available on EMR 7.0; m4.large and m5.xlarge are.
+
 ## Cost
 
 m4.large is about $0.13/hour per node including EMR, so a 3-node cluster costs about

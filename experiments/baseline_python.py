@@ -13,6 +13,7 @@ Limitation: reads only this date's archive, so trips running after midnight
 
 import argparse
 import csv
+from datetime import datetime
 import io
 import time
 from pathlib import Path
@@ -109,8 +110,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--date", required=True, help="Service date YYYY-MM-DD")
     parser.add_argument("--operator", default="sl")
+    parser.add_argument("--label", default="", help="Free text saved with the timing, e.g. 'E3'")
     args = parser.parse_args()
-    run(args.date, args.operator)
+    rows, seconds = run(args.date, args.operator)
+    log_result(args, len(rows), seconds)
+
+
+def log_result(args, rows, seconds):
+    """Append the timing to experiments/results.csv, in the same format as the Spark jobs."""
+    results = ROOT / "experiments" / "results.csv"
+    with results.open("a", newline="") as handle:
+        csv.writer(handle).writerow([datetime.now().isoformat(timespec="seconds"), "baseline_python",
+                                     args.label, "python (1 core)", 1, 1, args.date, args.date,
+                                     round(seconds, 1), rows])
 
 
 if __name__ == "__main__":
