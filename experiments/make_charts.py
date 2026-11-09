@@ -167,7 +167,7 @@ def e6():
     values = [mean(float(row[column]) for row in rows)
               for column in ("claimed_pct", "measured_pct", "average_departure_pct")]
     bars(["History says (train days)", "Picked departure, new days", "Average departure, new days"], values,
-         [MUTED, BLUE, MUTED], "E6: the pick beats the average, but history oversells it",
+         [MUTED, BLUE, MUTED], "E6: the pick wins, but history oversells it",
          "On time (%), weekdays", "e6_holdout.png", unit="%")
     print("E6 claimed, measured, average:", [round(v, 1) for v in values])
 
