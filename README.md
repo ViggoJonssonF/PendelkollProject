@@ -25,7 +25,8 @@ An event counts as **observed** when the realtime feed reports it with `uncertai
 
 | Technology | Role |
 | --- | --- |
-| Apache Spark (PySpark) | Distributed processing of ~26 days of snapshots (millions of rows per day) |
+| Apache Spark (PySpark) | Distributed processing of 24 days of snapshots (about 1.2M events per day) |
+| AWS S3 + EMR | Cloud storage for the data and a temporary Spark cluster (see `cloud/`) |
 | PostgreSQL | Stores the gold table and serves the app's queries |
 | Streamlit | Web app for commuters |
 | Docker | Reproducible setup for PostgreSQL and the app |
@@ -76,12 +77,12 @@ docker compose up -d app          # http://localhost:8501
 ## Status
 
 - [x] Download KoDa data for a date range
-- [x] Shared GTFS rules + single-machine baseline (1 day: ~1.2M stop events in ~500 s)
-- [x] Spark jobs 01-03 (local, in Docker): 24 days -> 27.7M observations -> 26.6M stop events -> 3.0M departures
+- [x] Shared GTFS rules + single-machine baseline (1 day: ~1.2M stop events in ~350 s)
+- [x] Spark jobs 01-03 (local, in Docker): 24 days -> 27.6M observations -> 26.6M stop events -> 3.0M departures
 - [x] Spark on AWS (EMR + S3): same results as locally, see [cloud/README.md](cloud/README.md)
 - [x] PostgreSQL schema + load
 - [x] Streamlit app
-- [ ] Experiments
+- [x] Experiments E1-E6: results and charts in [experiments/README.md](experiments/README.md)
 
 ## Data
 

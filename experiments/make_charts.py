@@ -105,7 +105,7 @@ def e2(runs):
     print("E2 EMR speedup:", round(cloud_means[1], 2))
 
 
-def bars(names, values, colors, title, xlabel, filename):
+def bars(names, values, colors, title, xlabel, filename, unit=" s"):
     figure, axis = plt.subplots(figsize=(8, 3))
     positions = range(len(names))
     axis.barh(positions, values, color=colors, height=0.5)
@@ -113,7 +113,7 @@ def bars(names, values, colors, title, xlabel, filename):
     axis.invert_yaxis()
     axis.grid(axis="y", visible=False)
     for position, value in zip(positions, values):
-        axis.annotate(f"{value:.0f} s", (value, position), xytext=(6, 0),
+        axis.annotate(f"{value:.0f}{unit}", (value, position), xytext=(6, 0),
                       textcoords="offset points", va="center", color=INK)
     axis.set(title=title, xlabel=xlabel, xlim=(0, max(values) * 1.15))
     save(figure, filename)
@@ -161,6 +161,17 @@ def e5():
     save(figure, "e5_latency.png")
 
 
+def e6():
+    with (HERE / "e6_results.csv").open(newline="") as handle:
+        rows = [row for row in csv.DictReader(handle) if row["min_train_days"] == "1"]  # the two splits
+    values = [mean(float(row[column]) for row in rows)
+              for column in ("claimed_pct", "measured_pct", "average_departure_pct")]
+    bars(["History says (train days)", "Picked departure, new days", "Average departure, new days"], values,
+         [MUTED, BLUE, MUTED], "E6: the pick beats the average, but history oversells it",
+         "On time (%), weekdays", "e6_holdout.png", unit="%")
+    print("E6 claimed, measured, average:", [round(v, 1) for v in values])
+
+
 def main():
     runs = timings()
     e1(runs)
@@ -168,6 +179,7 @@ def main():
     e3(runs)
     e4(runs)
     e5()
+    e6()
 
 
 if __name__ == "__main__":

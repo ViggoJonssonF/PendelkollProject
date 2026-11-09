@@ -9,6 +9,7 @@ The course asks Wide projects to *"analyze performance across multiple workloads
 | E3 | Is Spark worth it compared with one machine? | `baseline_python.py` vs Spark, same days | runtime |
 | E4 | Design choice: spread snapshots over more partitions in job 01? | `--partitions 0` (one task per day) vs 32 | runtime |
 | E5 | Is the app fast enough? | 1, 10, 50 concurrent users; with/without index | search latency p50/p95, searches/s |
+| E6 | Does the recommended departure stay reliable on unseen days? | train on one weekday period, test on the other, both ways | on-time % on test days |
 
 Where results are stored:
 
@@ -16,6 +17,7 @@ Where results are stored:
   automatically. EMR runs are copied from the step logs in S3 with
   `python cloud/collect_timings.py <bucket> <cluster-id>`.
 - `e5_results.csv`: E5, written by `e5_app_latency.py`.
+- `e6_results.csv`: E6, written by `e6_holdout.py`.
 - `charts/`: the charts below, drawn by `make_charts.py`.
 
 Rows labelled `(machine busy)`, `(power saving mode)` or `(before restart)` in `results.csv` were
@@ -55,8 +57,10 @@ produced identical row counts.
 
 On EMR (m5.xlarge, 4 vCPU per worker) 1 worker took 427 s and 2 workers 248 s, a speedup of 1.7×.
 Larger clusters could not be measured because the Learner Lab terminates clusters of 5 instances
-(see `cloud/README.md`). The curve flattens after 8 cores. This matches Amdahl's law: unpacking
-the day's archive is one serial task, and the 16-core result implies a serial share of about 20%.
+(see `cloud/README.md`). The curve flattens after 8 cores, for two reasons. Unpacking the day's
+archive is one serial task (Amdahl's law): the 16-core result implies a serial share of about 20%.
+The laptop's 16 cores are also not equal (Intel Core Ultra 7 255H: 6 performance, 8 efficient and
+2 low-power cores), so the last cores add less.
 
 ![E2](charts/e2_speedup.png)
 
@@ -86,6 +90,27 @@ at 50 users, the first of the three runs was faster than the other two (p50 48 m
 pool would be the next improvement.
 
 ![E5](charts/e5_latency.png)
+
+**E6, is the recommendation right on unseen days?** We split the 19 weekdays into 14-25 Sep (10 days)
+and 29 Sep-9 Oct (9 days). On one period we picked the most reliable departure per line, stop,
+destination and 3-hour window, with the same rule as the app. On the other period we measured it.
+Then the periods swapped roles. Mean of the two splits, about 92,900 windows each:
+
+| | On time |
+| --- | --- |
+| What the training days claim for the pick | 86.7% |
+| The pick on new days | 77.2% |
+| The average departure in the same window on new days | 71.0% |
+
+The recommendation works: the picked departure beats the average departure by 6 points, and is at
+least as good as the average in 73% of windows. But the history oversells it by 9 points. Almost
+half of the picks (49%) claim 100% on the training days, which is the "lucky departure" effect.
+Requiring 5 or 8 observed training days instead of 1 changed the result by at most 0.1 points on
+weekdays, because almost all departures are observed on most days. The app therefore keeps a simple
+rule (seen on at least half as many days as the best-observed departure), which mainly protects
+weekends, shows "12 of 12 days" instead of only a percentage, and states the E6 result.
+
+![E6](charts/e6_holdout.png)
 
 ## Data-quality numbers for the report
 
